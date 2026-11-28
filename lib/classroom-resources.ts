@@ -8,6 +8,22 @@ type StudyLink = ClassroomResource & {
 // Each destination is maintained by the named educator, publisher, or certifying body.
 const links: StudyLink[] = [
   {
+    title: 'Compare Kubernetes readiness, liveness and startup probes',
+    url: 'https://kubernetes.io/docs/concepts/workloads/pods/probes/',
+    topics: ['readiness probe', 'readiness probes', 'liveness probe', 'liveness probes', 'startup probe', 'startup probes', 'kubernetes probes'],
+  },
+  {
+    title: 'Follow a Kubernetes rolling update and rollback',
+    url: 'https://kubernetes.io/docs/tasks/run-application/update-deployment-rolling/',
+    topics: ['kubernetes rollback', 'kubernetes rollout', 'rolling update', 'rolling updates', 'kubectl rollout'],
+  },
+  {
+    title: 'Watch Microsoft demonstrate Linux file permissions',
+    url: 'https://learn.microsoft.com/en-us/shows/bash-for-beginners/how-to-modify-file-permissions-in-bash-12-of-20-bash-for-beginners',
+    topics: ['linux file permissions', 'linux permissions', 'bash permissions', 'chmod', 'chown'],
+    format: 'video',
+  },
+  {
     title: 'Watch Amazon S3 video tutorials',
     url: 'https://aws.amazon.com/s3/videos/',
     topics: ['s3', 'simple storage service', 'object storage', 's3 bucket'],

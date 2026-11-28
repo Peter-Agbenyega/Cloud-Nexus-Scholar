@@ -44,3 +44,14 @@ describe("live Microsoft Learn link discovery", () => {
     expect((await POST(request({q: "Azure"}))).status).toBe(503);
   });
 });
+
+it("discards series landing pages and generic hits which miss the requested platform", async () => {
+  const upstream = vi.fn(async (url: URL) => Response.json({ results: url.searchParams.get("$filter") === "category eq 'Show'" ? [
+    {title: "Linux file permissions", url: "https://learn.microsoft.com/en-us/shows/bash-for-beginners/", category: "Show"},
+  ] : [
+    { title: "File permissions", description: "Configure file permissions on Windows", url: "https://learn.microsoft.com/en-us/windows/files/", category: "Documentation" },
+  ] }));
+  vi.stubGlobal("fetch", upstream);
+  const response = await POST(request({q: "Linux file permissions"}));
+  expect((await response.json()).resources).toEqual([]);
+});

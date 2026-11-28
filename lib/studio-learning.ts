@@ -184,6 +184,19 @@ function topicsFor(query: string) {
   return topics.filter(topic => topic.aliases.some(alias => hasTerm(query, alias)));
 }
 
+function overviewTopic(query: string) {
+  const text = normalize(query).replace(/\b(?:fundamentals|overview|introduction to|concepts)\b/g, " ").replace(/\s+/g, " ").trim();
+  const matches = topicsFor(text);
+  if (matches.length !== 1) return;
+  const topic = matches[0];
+  const remaining = topic.aliases.reduce((result, alias) => (" " + result + " ").replace(" " + alias + " ", " ").trim(), text);
+  return words(remaining).length === 0 ? topic : undefined;
+}
+
+export function isOverviewTopic(query: string) {
+  return Boolean(overviewTopic(query));
+}
+
 function uniqueResources(resources: ClassroomResource[]) {
   const seen = new Set<string>();
   return resources.filter(resource => {
@@ -220,15 +233,10 @@ function resourcesForLesson(lesson: Lesson) {
 export function offlineStudyAnswer(query: string, level: StudyLevel, lessonId?: string): StudyAnswer | null {
   const normalized = normalize(query);
   if (!normalized) return null;
-  const topicMatches = topicsFor(normalized);
   // A saved overview can answer a definition. A more specialized question requires the live coach.
-  const topic = topicMatches.length === 1 ? topicMatches[0] : undefined;
+  const topic = overviewTopic(query);
   if (topic) {
-    const remaining = topic.aliases.reduce((text, alias) => (" " + text + " ").replace(" " + alias + " ", " ").trim(), normalized);
-    const extra = words(remaining);
-    if (extra.length === 0) {
-      return { answer: topic[level], steps: topic.steps, diagram: topic.diagram, image: topic.image, resources: topic.resources, practice: topic.practice };
-    }
+    return { answer: topic[level], steps: topic.steps, diagram: topic.diagram, image: topic.image, resources: topic.resources, practice: topic.practice };
   }
   const lesson = resolveLesson(query, lessonId);
   if (!lesson) return null;
@@ -248,11 +256,14 @@ export function enrichStudyAnswer(answer: StudyAnswer, query: string, lessonId?:
   const selected = lessonId && lessons.find(lesson => lesson.id === lessonId);
   const lesson = selected || matchedLesson(query);
   const relevantLesson = lesson && (!topic || topic.aliases.some(alias => hasTerm(normalize(lesson.title), alias)));
-  const links = uniqueResources([...(topic?.resources || []), ...answer.resources, ...classroomResourcesFor(normalize(query)), ...(relevantLesson ? resourcesForLesson(lesson) : [])]);
+  const overview = overviewTopic(query);
+  const related = classroomResourcesFor(normalize(query));
+  const local = topic?.resources || [];
+  const links = uniqueResources([...(overview ? [...local, ...related] : [...related, ...local]), ...answer.resources, ...(relevantLesson ? resourcesForLesson(lesson) : [])]);
   return {
     ...answer,
     resources: links.slice(0, 6),
-    diagram: answer.diagram || topic?.diagram,
-    image: answer.image || topic?.image,
+    diagram: answer.diagram || overview?.diagram,
+    image: answer.image || overview?.image,
   };
 }
