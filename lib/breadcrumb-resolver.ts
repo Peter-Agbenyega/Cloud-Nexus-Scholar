@@ -4,6 +4,7 @@ import { BreadcrumbItem } from "@/lib/types";
 
 const LABEL_MAP: Record<string, string> = {
   roadmap: "Roadmap",
+  revision: "Revision library",
   courses: "Courses",
   planner: "Planner",
   library: "Library",

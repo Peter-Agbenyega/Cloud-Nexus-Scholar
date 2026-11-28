@@ -69,6 +69,14 @@ export function Header() {
     contextLabel = `${pluralize(getTotalTopicCount(courses), "topic")} in the current foundation`;
   }
 
+  if (activeRoot === "revision") {
+    return (
+      <header className="border-b border-border/70 bg-panelAlt/65 px-5 py-4 sm:px-8">
+        <Breadcrumbs />
+      </header>
+    );
+  }
+
   return (
     <header className="border-b border-border/70 bg-panelAlt/65 px-5 py-5 sm:px-8">
       <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
