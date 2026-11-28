@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import type { ChangeEvent } from "react";
 import styles from "./revision.module.css";
+import { CourseNotebook } from "./course-notebook";
 
 interface PrivateSource {
   course: string;
@@ -95,7 +96,8 @@ export function RevisionSources({ course }: { course?: string }) {
   const shown = sources.filter(item => showAll || !course || courseKey(item.course) === courseKey(course));
   return (
     <details className={styles.sources}>
-      <summary>My assignment documents{sources.length ? ` (${sources.length})` : ""}</summary>
+      <summary>My documents and course notebook{sources.length ? ` (${sources.length})` : ""}</summary>
+      {course && <CourseNotebook key={course} course={course} />}
       <p>Choose your private source index to open the original documents. The index stays in this browser. Opening a document uses your own ChatGPT Library access.</p>
       <label className={styles.fileLabel}>
         Import source index (.json)

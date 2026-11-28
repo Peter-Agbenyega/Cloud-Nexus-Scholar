@@ -230,3 +230,11 @@
 .sources li { display: grid; gap: 0.2rem; border-top: 1px solid hsl(var(--border)); padding: 0.7rem 0; }
 .sources li span { font-size: 0.85rem; color: hsl(var(--muted)); }
 .sources a { color: hsl(var(--accent)); text-decoration: underline; text-underline-offset: 0.2rem; }
+
+.notebook { border-bottom: 1px solid hsl(var(--border)); padding: 1rem 0; }
+.notebook h3 { font-weight: 600; margin-bottom: .45rem; }
+.notebook label { font-size: .95rem; }
+.notebookFields { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin-top: .4rem; }
+.notebookFields input, .notebookFields button { padding: .4rem .7rem; color: hsl(var(--text)); background: hsl(var(--panel)); border: 1px solid hsl(var(--border)); border-radius: .5rem; }
+.notebookFields input { width: min(100%, 25rem); }
+.notebookFields button { cursor: pointer; }
