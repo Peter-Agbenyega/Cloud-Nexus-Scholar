@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
 import { appendActivityEvent } from "@/lib/app-state";
@@ -14,21 +15,12 @@ import {
   SyllabusUnit,
 } from "@/lib/syllabus-data";
 import { AssignmentWorkspace } from "@/components/assignment-workspace";
-import { TutorPanel } from "@/components/tutor-panel";
 import { AssignmentRecord, AssignmentStatus } from "@/lib/types";
 
 type UnitWorkspaceProps = {
   course: SyllabusCourse;
   unit: SyllabusUnit;
 };
-
-type PromptMode = "assignment" | "discussion" | "quiz";
-
-type PromptState = {
-  id: string;
-  content: string;
-  mode?: PromptMode;
-} | null;
 
 const assignmentStatuses: { label: string; value: AssignmentStatus }[] = [
   { label: "Not started", value: "not_started" },
@@ -143,7 +135,8 @@ export function UnitWorkspace({ course, unit }: UnitWorkspaceProps) {
   const [topicUnderstood, setTopicUnderstood] = useState<Record<number, boolean>>({});
   const [discussionDrafts, setDiscussionDrafts] = useState<Record<string, string>>({});
   const [selectedAssignmentId, setSelectedAssignmentId] = useState(unit.assignments[0]?.id ?? "");
-  const [pendingPrompt, setPendingPrompt] = useState<PromptState>(null);
+  const [feedbackMessage, setFeedbackMessage] = useState<{ assignmentId: string; text: string } | null>(null);
+  const router = useRouter();
 
   useEffect(() => {
     const nextRecords: Record<string, AssignmentRecord> = {};
@@ -179,13 +172,6 @@ export function UnitWorkspace({ course, unit }: UnitWorkspaceProps) {
   const selectedAssignment = unit.assignments.find((assignment) => assignment.id === selectedAssignmentId);
   const discussionAssignments = unit.assignments.filter((assignment) => assignment.type === "discussion");
   const quizAssignments = unit.assignments.filter((assignment) => assignment.type === "quiz");
-  const unitContext = `Peter is working on Unit ${unit.unit}: ${unit.topic} in ${course.code}.
-He needs to master: ${unit.subtopics.join(", ")}.
-His assignments this unit are: ${unit.assignments
-    .map((assignment) => `${assignment.title}${assignment.description ? ` — ${assignment.description}` : ""}`)
-    .join(" | ")}.
-Help him prepare to ace everything in this unit.`;
-
   function markUnitStarted() {
     writeBoolean(getUnitStartedKey(course.code, unit.unit), true);
     appendActivityEvent(`Marked Unit ${unit.unit} as started`, course.code);
@@ -217,12 +203,22 @@ Help him prepare to ace everything in this unit.`;
     }));
   }
 
-  function queuePrompt(content: string, mode?: PromptMode) {
-    setPendingPrompt({
-      id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
-      content,
-      mode,
-    });
+  function reviewPassage(assignmentId: string, draft: string) {
+    const editor = document.getElementById("discussion-draft-" + assignmentId) as HTMLTextAreaElement | null;
+    const selected = editor ? draft.slice(editor.selectionStart, editor.selectionEnd) : "";
+    const passage = (selected || draft).trim();
+    if (!passage) return;
+    const prompt = "Give me feedback on this discussion draft. Which point needs better evidence, and why?\n\n" + passage;
+    if (prompt.length > 2000) {
+      setFeedbackMessage({ assignmentId, text: "Select a shorter passage in your draft to review in the study document." });
+      return;
+    }
+    try {
+      sessionStorage.setItem("scholar:studio:prompt", prompt);
+      router.push("/create?from=course");
+    } catch {
+      setFeedbackMessage({ assignmentId, text: "This browser could not transfer your draft. Copy the passage into the study document." });
+    }
   }
 
   function handleAssignmentRecordUpdate(nextRecord: AssignmentRecord) {
@@ -252,17 +248,59 @@ Help him prepare to ace everything in this unit.`;
               Unit {unit.unit}: {unit.topic}
             </h1>
           </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <Link href={{ pathname: "/create", query: { topic: unit.topic } }}
+              className="rounded-full bg-accent px-5 py-2 text-sm font-semibold text-slate-950">Open unit in study document</Link>
           <button
             type="button"
             onClick={markUnitStarted}
             disabled={unitStarted}
-            className="rounded-full border border-accent bg-accent px-5 py-2 text-sm font-semibold text-slate-950 transition disabled:cursor-not-allowed disabled:border-border disabled:bg-panelAlt disabled:text-muted"
+            className="rounded-full border border-border px-4 py-2 text-sm text-muted disabled:cursor-default"
           >
-            {unitStarted ? "Unit Started" : "Mark Unit Started"}
+            {unitStarted ? "Started" : "Mark as started"}
           </button>
+          </div>
         </div>
       </section>
 
+      <section className="rounded-card border border-border/70 bg-panel/80 p-6">
+        <h2 className="mt-2 text-2xl font-semibold text-text">Topics in this unit</h2>
+        <div className="mt-4 flex items-center justify-between gap-4 text-sm text-muted">
+          <span>
+            {understoodCount} of {unit.subtopics.length} subtopics understood
+          </span>
+          <span>{Math.round((understoodCount / unit.subtopics.length) * 100)}%</span>
+        </div>
+        <div className="mt-3 h-2 overflow-hidden rounded-full bg-panelAlt ring-1 ring-inset ring-white/5">
+          <div
+            className="h-full rounded-full bg-accent transition-[width] duration-300"
+            style={{ width: `${(understoodCount / unit.subtopics.length) * 100}%` }}
+          />
+        </div>
+        <div className="mt-5 space-y-3">
+          {unit.subtopics.map((subtopic, index) => (
+            <div
+              key={`${unit.unit}-${index}`}
+              className="flex items-start justify-between gap-4 rounded-2xl border border-border/70 bg-panelAlt/55 px-4 py-3"
+            >
+              <Link href={{ pathname: "/create", query: { topic: subtopic } }} className="text-sm text-accent hover:underline">{subtopic}</Link>
+              <label className="flex shrink-0 items-center gap-2 text-xs text-muted">
+                Reviewed
+              <input
+                type="checkbox"
+                checked={Boolean(topicUnderstood[index])}
+                onChange={(event) => updateTopicUnderstanding(index, event.target.checked)}
+                className="mt-1 h-4 w-4 rounded border-border bg-panel text-accent focus:ring-accent"
+              />
+              </label>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <details className="rounded-card border border-border/70 bg-panel/50 p-5">
+        <summary className="cursor-pointer font-semibold">Assignments, drafts, and scores</summary>
+        <div className="mt-5 space-y-8">
       <section className="space-y-4">
         <div className="flex items-center gap-4">
           <div className="h-px flex-1 bg-border/70" />
@@ -351,21 +389,11 @@ Help him prepare to ace everything in this unit.`;
                     type="button"
                     onClick={() => {
                       setSelectedAssignmentId(assignment.id);
-                      if (typeof window !== "undefined") {
-                        window.setTimeout(() => {
-                          document.getElementById("unit-tutor")?.scrollIntoView({ behavior: "smooth", block: "start" });
-                        }, 0);
-                      }
-                      queuePrompt(
-                        `I'm preparing for ${assignment.title}. Use the full assignment description as context and coach me through how to approach it:
-
-${assignment.description ?? assignment.title}`,
-                        assignment.type === "discussion" ? "discussion" : "assignment",
-                      );
+                      document.getElementById("assignment-details")?.scrollIntoView({ block: "start" });
                     }}
                     className="rounded-full border border-accent bg-accent px-4 py-2 text-sm font-semibold text-slate-950 transition hover:bg-accent/90"
                   >
-                    Prepare with Prof. Scholar
+                    Open assignment details
                   </button>
                   <Link
                     href="/library"
@@ -380,67 +408,6 @@ ${assignment.description ?? assignment.title}`,
             })()}
           </article>
         ))}
-      </section>
-
-      <section className="rounded-card border border-border/70 bg-panel/80 p-6">
-        <div className="text-xs uppercase tracking-[0.24em] text-accent">Learning Resources</div>
-        <h2 className="mt-2 text-2xl font-semibold text-text">Master the unit concepts</h2>
-        <div className="mt-4 flex items-center justify-between gap-4 text-sm text-muted">
-          <span>
-            {understoodCount} of {unit.subtopics.length} subtopics understood
-          </span>
-          <span>{Math.round((understoodCount / unit.subtopics.length) * 100)}%</span>
-        </div>
-        <div className="mt-3 h-2 overflow-hidden rounded-full bg-panelAlt ring-1 ring-inset ring-white/5">
-          <div
-            className="h-full rounded-full bg-accent transition-[width] duration-300"
-            style={{ width: `${(understoodCount / unit.subtopics.length) * 100}%` }}
-          />
-        </div>
-        <div className="mt-5 space-y-3">
-          {unit.subtopics.map((subtopic, index) => (
-            <label
-              key={`${unit.unit}-${index}`}
-              className="flex items-start justify-between gap-4 rounded-2xl border border-border/70 bg-panelAlt/55 px-4 py-3"
-            >
-              <div>
-                <div className="text-sm text-text">{subtopic}</div>
-                <div className="mt-1 text-xs text-muted">I understand this</div>
-              </div>
-              <input
-                type="checkbox"
-                checked={Boolean(topicUnderstood[index])}
-                onChange={(event) => updateTopicUnderstanding(index, event.target.checked)}
-                className="mt-1 h-4 w-4 rounded border-border bg-panel text-accent focus:ring-accent"
-              />
-            </label>
-          ))}
-        </div>
-      </section>
-
-      <section id="unit-tutor" className="space-y-4">
-        <div className="flex items-center gap-4">
-          <div className="h-px flex-1 bg-border/70" />
-          <div className="text-xs uppercase tracking-[0.24em] text-accent">Professor Scholar — Unit Tutor</div>
-          <div className="h-px flex-1 bg-border/70" />
-        </div>
-        <TutorPanel
-          courseCode={course.code}
-          courseName={course.name}
-          topicTitle={unit.topic}
-          unitContext={unitContext}
-          initialSilentContext={unitContext}
-          pendingPrompt={
-            pendingPrompt
-              ? {
-                  id: pendingPrompt.id,
-                  content: pendingPrompt.content,
-                  mode: pendingPrompt.mode,
-                }
-              : null
-          }
-          onPendingPromptHandled={() => setPendingPrompt(null)}
-        />
       </section>
 
       {discussionAssignments.length > 0 ? (
@@ -472,6 +439,8 @@ ${assignment.description ?? assignment.title}`,
                   </span>
                 </div>
                 <textarea
+                  id={"discussion-draft-" + assignment.id}
+                  aria-label={assignment.title + " draft"}
                   value={draft}
                   onChange={(event) => updateDiscussionDraft(assignment.id, event.target.value)}
                   placeholder="Draft your discussion post in your own voice..."
@@ -485,21 +454,15 @@ ${assignment.description ?? assignment.title}`,
                     {assignment.citations ?? "APA format required"}
                   </div>
                 </div>
+                {feedbackMessage?.assignmentId === assignment.id && <p role="status" className="mt-2 text-sm text-muted">{feedbackMessage.text}</p>}
                 <div className="mt-5 flex flex-wrap gap-3">
                   <button
                     type="button"
-                    onClick={() =>
-                      queuePrompt(
-                        `Give me Socratic feedback on this UMGC discussion draft. Help me sharpen the argument, ground it in my AWS and DevSecOps experience, and spot generic language without writing the post for me.
-
-${draft}`,
-                        "discussion",
-                      )
-                    }
+                    onClick={() => reviewPassage(assignment.id, draft)}
                     disabled={!draft.trim()}
                     className="rounded-full border border-accent bg-accent px-5 py-2 text-sm font-semibold text-slate-950 transition disabled:cursor-not-allowed disabled:border-border disabled:bg-panelAlt disabled:text-muted"
                   >
-                    Get Professor Scholar&apos;s Feedback
+                    Review draft in study document
                   </button>
                   <Link
                     href="/library"
@@ -507,18 +470,10 @@ ${draft}`,
                   >
                     Check with Integrity Scanner
                   </Link>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      queuePrompt(
-                        `Generate an APA citation template for this discussion post based on the concepts and likely source types involved in ${assignment.title}.`,
-                        "discussion",
-                      )
-                    }
-                    className="rounded-full border border-border/70 bg-panel/70 px-5 py-2 text-sm text-muted transition hover:border-accent/35 hover:text-text"
-                  >
-                    Generate Citation Template
-                  </button>
+                  <Link
+                    href={{ pathname: "/create", query: { q: `Show how to format an APA citation for a source on ${unit.topic}.` } }}
+                    className="rounded-full border border-border/70 bg-panel/70 px-5 py-2 text-sm text-muted hover:text-text"
+                  >Practice APA citations</Link>
                 </div>
               </article>
             );
@@ -545,18 +500,10 @@ ${draft}`,
                       Review the exact unit concepts before taking the real quiz.
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      queuePrompt(
-                        `Generate a practice quiz for Unit ${unit.unit} in ${course.code} covering these exact subtopics: ${unit.subtopics.join(", ")}.`,
-                        "quiz",
-                      )
-                    }
-                    className="rounded-full border border-accent bg-accent px-5 py-2 text-sm font-semibold text-slate-950 transition hover:bg-accent/90"
-                  >
-                    Generate Practice Quiz
-                  </button>
+                  <Link
+                    href={{ pathname: "/create", query: { q: `Give me a practice quiz on ${unit.topic} in ${course.code}.` } }}
+                    className="rounded-full bg-accent px-5 py-2 text-sm font-semibold text-slate-950"
+                  >Practice in study document</Link>
                 </div>
 
                 <div className="mt-5 rounded-card border border-border/70 bg-panelAlt/55 p-4">
@@ -589,6 +536,7 @@ ${draft}`,
       ) : null}
 
       {selectedAssignment ? (
+        <div id="assignment-details">
         <AssignmentWorkspace
           assignmentId={selectedAssignment.id}
           title={selectedAssignment.title}
@@ -602,7 +550,10 @@ ${draft}`,
           dueDate={selectedAssignment.dueDate}
           onAssignmentUpdate={handleAssignmentRecordUpdate}
         />
+        </div>
       ) : null}
+        </div>
+      </details>
     </div>
   );
 }

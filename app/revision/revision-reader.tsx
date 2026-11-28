@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { RevisionSources } from "./revision-sources";
 import styles from "./revision.module.css";
@@ -46,9 +47,16 @@ export function RevisionReader({ lessons }: { lessons: Lesson[] }) {
   const readerHeading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const linkedLesson = lessons.find(lesson => lesson.id === params.get("lesson"));
+    const linkedTrack = lessons.find(lesson => lesson.track === params.get("track"))?.track;
+    if (linkedTrack) setTrack(linkedTrack);
+    const target = linkedLesson && (!linkedTrack || linkedLesson.track === linkedTrack) ? linkedLesson : undefined;
+    if (target) setCurrentId(target.id);
     try {
       const storedId = localStorage.getItem(locationKey);
-      if (lessons.some(lesson => lesson.id === storedId)) setCurrentId(storedId!);
+      const storedLesson = lessons.find(lesson => lesson.id === storedId);
+      if (!target && storedLesson && (!linkedTrack || storedLesson.track === linkedTrack)) setCurrentId(storedLesson.id);
       const savedNotes: Record<string, string> = {};
       const savedReviewed = new Set<string>();
       for (const lesson of lessons) {
@@ -86,9 +94,18 @@ export function RevisionReader({ lessons }: { lessons: Lesson[] }) {
   const current = visible.find(lesson => lesson.id === currentId) ?? visible[0];
   const position = current ? visible.indexOf(current) : -1;
 
+  useEffect(() => {
+    if (!ready || !current) return;
+    persist(locationKey, current.id);
+    const url = new URL(window.location.href);
+    url.searchParams.set("lesson", current.id);
+    if (track) url.searchParams.set("track", track);
+    else url.searchParams.delete("track");
+    if (url.href !== window.location.href) window.history.replaceState(window.history.state, "", url);
+  }, [ready, current, track]);
+
   function selectLesson(id: string) {
     setCurrentId(id);
-    persist(locationKey, id);
     requestAnimationFrame(() => readerHeading.current?.focus());
   }
 
@@ -196,6 +213,7 @@ export function RevisionReader({ lessons }: { lessons: Lesson[] }) {
                 {reviewed.has(current.id) ? "✓ Reviewed" : "Mark reviewed"}
               </button>
               <div className={styles.navigation}>
+                <Link href={"/?lesson=" + encodeURIComponent(current.id) + "#coach"} className="inline-flex items-center rounded-md px-2 text-sm font-medium underline underline-offset-4">Ask about this lesson</Link>
                 <button type="button" disabled={position === 0}
                   onClick={() => selectLesson(visible[position - 1].id)}>Previous</button>
                 <button type="button" disabled={position === visible.length - 1}

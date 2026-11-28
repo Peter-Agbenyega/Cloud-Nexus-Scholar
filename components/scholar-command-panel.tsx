@@ -14,7 +14,7 @@ type ScholarCommandPanelProps = {
   showCourseSelector?: boolean;
 };
 
-const stages = ["GPT-4o", "Sources", "Claude", "Done"];
+const stages = ["Draft", "Sources", "Review", "Done"];
 const courseOptions: Array<{
   code: ScholarCourseCode;
   label: string;
@@ -174,8 +174,11 @@ export function ScholarCommandPanel({
         <div className="space-y-4">
           <article className="rounded-3xl border border-border/70 bg-panelAlt/55 p-5">
             <div className="text-xs uppercase tracking-[0.2em] text-muted">
-              Final Answer · Confidence {pipeline.result.confidence}%
+              Answer
             </div>
+            {typeof pipeline.result.confidence === "string" && pipeline.result.confidence && (
+              <p className="mt-2 text-sm text-muted">{pipeline.result.confidence}</p>
+            )}
             <div className="mt-4 whitespace-pre-wrap text-base leading-8 text-text">
               {pipeline.result.finalAnswer}
             </div>

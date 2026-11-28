@@ -288,13 +288,17 @@ export async function POST(request: Request) {
       );
     }
 
-    const rawBody = (await request.json()) as unknown;
+    const rawBody: unknown = await request.json();
+    // Older Quick Help tabs use "full" to request a concept explanation.
+    const legacyFull = rawBody !== null && typeof rawBody === "object"
+      && "mode" in rawBody && rawBody.mode === "full";
+    const candidate = legacyFull ? { ...rawBody, mode: "concept" } : rawBody;
 
-    if (!isValidPipelineBody(rawBody)) {
+    if (!isValidPipelineBody(candidate)) {
       return Response.json({ error: "Invalid pipeline request payload." }, { status: 400 });
     }
 
-    const body = rawBody;
+    const body = candidate;
     const encoder = new TextEncoder();
 
     const stream = new ReadableStream<Uint8Array>({
@@ -346,9 +350,7 @@ export async function POST(request: Request) {
             sources: sources.filter((source) => Boolean(source.url)),
           });
 
-          enqueue({
-            stage: "complete",
-            content: finalAnswer,
+          const result = {
             gptDraft,
             sources: sources.map((source) =>
               source.url ? formatSourceForPrompt(source) : source.title,
@@ -356,12 +358,18 @@ export async function POST(request: Request) {
             finalAnswer,
             rubricCheck: extractTaggedSection(finalAnswer, "RUBRIC CHECK"),
             confidence: extractTaggedSection(finalAnswer, "CONFIDENCE"),
+          };
+          enqueue({
+            stage: "complete",
+            content: finalAnswer,
+            ...result,
+            ...(legacyFull ? { type: "result", result } : {}),
           });
           controller.close();
         } catch (error) {
           const message =
             error instanceof Error ? error.message : "Unknown pipeline route error.";
-          enqueue({ stage: "error", message });
+          enqueue({ stage: "error", message, ...(legacyFull ? { type: "error", error: message } : {}) });
           controller.close();
         }
       },

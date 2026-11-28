@@ -20,9 +20,11 @@ type UseScholarPipelineOptions = {
 };
 
 type PipelineEvent =
-  | { type: "stage"; stage: string }
-  | { type: "result"; result: ScholarPipelineResult }
-  | { type: "error"; error: string };
+  | { stage: "gpt" | "search" | "claude"; status: "running" }
+  | ({ stage: "complete" } & ScholarPipelineResult)
+  | { stage: "error"; message: string };
+
+const stageLabels = { gpt: "Draft", search: "Sources", claude: "Review" };
 
 const defaultTopicTitle = "Unit 1";
 const defaultCourse: ScholarCourseCode = "CLCS 605";
@@ -57,7 +59,7 @@ export function useScholarPipeline(options?: UseScholarPipelineOptions) {
     fixedCourse ?? options?.initialCourse ?? defaultCourse,
   );
   const [isRunning, setIsRunning] = useState(false);
-  const [currentStage, setCurrentStage] = useState("GPT-4o");
+  const [currentStage, setCurrentStage] = useState("Draft");
   const [result, setResult] = useState<ScholarPipelineResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showSources, setShowSources] = useState(false);
@@ -103,6 +105,7 @@ export function useScholarPipeline(options?: UseScholarPipelineOptions) {
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
     let buffer = "";
+    let receivedAnswer = false;
 
     while (true) {
       const { done, value } = await reader.read();
@@ -128,24 +131,20 @@ export function useScholarPipeline(options?: UseScholarPipelineOptions) {
 
         const parsed = JSON.parse(payload) as PipelineEvent;
 
-        if (parsed.type === "stage") {
-          setCurrentStage(parsed.stage);
-          continue;
-        }
-
-        if (parsed.type === "result") {
+        if (parsed.stage === "error") throw new Error(parsed.message);
+        if (parsed.stage === "complete") {
+          if (!parsed.finalAnswer?.trim()) throw new Error("The tutor returned an empty answer. Please try again.");
+          receivedAnswer = true;
           setCurrentStage("Done");
-          setResult(parsed.result);
+          setResult(parsed);
           setShowSources(false);
           setShowRubric(false);
-          continue;
-        }
-
-        if (parsed.type === "error") {
-          throw new Error(parsed.error);
+        } else if (parsed.stage in stageLabels) {
+          setCurrentStage(stageLabels[parsed.stage]);
         }
       }
     }
+    if (!receivedAnswer) throw new Error("The connection ended before the answer arrived. Please try again.");
   }
 
   async function runPipeline(mode: ScholarPipelineMode) {
@@ -156,7 +155,7 @@ export function useScholarPipeline(options?: UseScholarPipelineOptions) {
     }
 
     setIsRunning(true);
-    setCurrentStage("GPT-4o");
+    setCurrentStage("Draft");
     setResult(null);
     setError(null);
     setCopyLabel("📋 Copy Answer");
@@ -172,7 +171,7 @@ export function useScholarPipeline(options?: UseScholarPipelineOptions) {
           question: trimmed,
           courseCode: activeCourse,
           topicTitle,
-          mode,
+          mode: mode === "full" ? "concept" : mode,
         }),
       });
 
@@ -201,7 +200,7 @@ export function useScholarPipeline(options?: UseScholarPipelineOptions) {
     }
 
     setIsRunning(true);
-    setCurrentStage("GPT-4o");
+    setCurrentStage("Draft");
     setResult(null);
     setError(null);
     setCopyLabel("📋 Copy Answer");
@@ -305,7 +304,7 @@ export function useScholarPipeline(options?: UseScholarPipelineOptions) {
     setError(null);
     setShowSources(false);
     setShowRubric(false);
-    setCurrentStage("GPT-4o");
+    setCurrentStage("Draft");
     setCopyLabel("📋 Copy Answer");
     setSaveLabel("💾 Save to Library");
   }

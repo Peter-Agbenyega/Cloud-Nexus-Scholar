@@ -4,6 +4,7 @@ import { BreadcrumbItem } from "@/lib/types";
 
 const LABEL_MAP: Record<string, string> = {
   roadmap: "Roadmap",
+  assignments: "Assignment tracker",
   revision: "Revision library",
   courses: "Courses",
   planner: "Planner",
@@ -20,7 +21,7 @@ export function resolveBreadcrumbs(pathname: string): BreadcrumbItem[] {
   const breadcrumbs: BreadcrumbItem[] = [
     {
       label: "Home",
-      href: "/roadmap",
+      href: "/",
     },
   ];
 
