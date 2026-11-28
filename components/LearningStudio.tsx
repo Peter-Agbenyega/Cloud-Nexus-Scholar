@@ -228,7 +228,7 @@ export function LearningStudio() {
     let result: StudyAnswer | null = null;
     let origin: Turn["origin"] = "live";
     let status: number | undefined;
-    const timeout = window.setTimeout(() => controller.abort("timeout"), 65000);
+    const timeout = window.setTimeout(() => controller.abort("timeout"), 125_000);
     try {
       const response = await fetch("/api/classroom", {
         method: "POST", headers: { "Content-Type": "application/json" }, signal: controller.signal,

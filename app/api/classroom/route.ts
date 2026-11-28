@@ -3,11 +3,10 @@ import { geminiConnectionKey } from "@/lib/classroom-gemini-connection";
 import { enrichCoachResources } from "@/lib/coach-resources";
 
 export const runtime = "nodejs";
-export const maxDuration = 60;
+export const maxDuration = 120;
 export const dynamic = "force-dynamic";
 
 const maxBodyBytes = 460_000;
-const recentRequests: number[] = [];
 const providerNames = { openai: "OpenAI", gemini: "Gemini" };
 
 function json(data: unknown, status = 200, headers: Record<string, string> = {}) {
@@ -77,11 +76,6 @@ export async function POST(request: Request) {
   const name = providerNames[provider];
   if (!key) return json({ error: name + " is not connected to this classroom. Choose a connected coach or open a saved revision lesson." }, 503);
 
-  const now = Date.now();
-  while (recentRequests.length && recentRequests[0] <= now - 60_000) recentRequests.shift();
-  if (recentRequests.length >= 12) return json({ error: "The coach has received 12 questions in a minute. Try again shortly." }, 429, { "Retry-After": "60" });
-  recentRequests.push(now);
-
   const lesson = lessonFor(question);
   const google = provider === "gemini";
   const model = process.env.SCHOLAR_GEMINI_MODEL || "gemini-3.8-flash";
@@ -91,7 +85,7 @@ export async function POST(request: Request) {
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (google) headers["x-goog-api-key"] = key;
   else headers.Authorization = "Bearer " + key;
-  const signal = AbortSignal.any([request.signal, AbortSignal.timeout(54_000)]);
+  const signal = AbortSignal.any([request.signal, AbortSignal.timeout(112_000)]);
   try {
     // Only an explicit output-token cutoff merits a second generation. Never replay quota errors or refusals.
     for (const budget of [4608, 9216]) {
