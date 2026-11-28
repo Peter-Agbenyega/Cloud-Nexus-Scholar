@@ -15,6 +15,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const menu = useRef<HTMLDetailsElement>(null);
   const studio = pathname === "/" || pathname === "/create";
+  const documentPage = studio || pathname === "/connect/gemini";
   useEffect(() => {
     const element = menu.current;
     if (!element) return;
@@ -26,7 +27,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     return () => document.removeEventListener("pointerdown", dismiss);
   }, [pathname]);
   if (pathname === "/sign-in") return <>{children}</>;
-  return <div className={studio ? "scholar-studio-shell" : "min-h-screen"}>
+  return <div className={documentPage ? "scholar-studio-shell" : "min-h-screen"}>
     <a className="scholar-skip" href="#lesson-content">Skip to content</a>
     <header className="scholar-bar">
       <nav aria-label="Classroom navigation" className="scholar-bar-inner">
@@ -52,6 +53,6 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </nav>
     </header>
-    {studio ? children : <main id="lesson-content" className="mx-auto min-h-[80vh] w-full max-w-7xl px-5 py-6 sm:px-8">{children}</main>}
+    {documentPage ? children : <main id="lesson-content" className="mx-auto min-h-[80vh] w-full max-w-7xl px-5 py-6 sm:px-8">{children}</main>}
   </div>;
 }

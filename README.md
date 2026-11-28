@@ -1,6 +1,6 @@
 # Cloud Nexus Scholar
 
-Cloud Nexus Scholar opens to a private study document. Ask a question or use **Find links** to search the learning resources. Choose a simple or professional explanation, then add the answer, illustration or individual link to your document. You can edit the text, insert your own images, switch between documents and export a copy. Your documents are stored in the current browser on this device. The coach receives the questions you send.
+Cloud Nexus Scholar opens to a private study document. Ask a question or use **Find links** to search the learning resources. Choose a simple or professional explanation, then add the answer, illustration or individual link to your document. You can edit the text, insert your own images, switch between documents and export a copy. Your documents are stored in the current browser on this device. Each study document keeps its own conversation. A follow-up sends your question and a bounded selection of earlier exchanges in that document, including worked steps, to the coach you select.
 
 The **Menu** opens every existing study area. Course units link to the creation page with the topic filled in. The revision library contains 76 lessons. When the live coach is unavailable, the studio labels answers it can provide from saved lessons.
 
@@ -17,7 +17,7 @@ npm run dev -- --hostname localhost
 
 Open [the local classroom](http://localhost:3000) and paste the owner password. Run the first owner setup command once per checkout. The copy command works on subsequent visits. [Owner sign-in details](scripts/owner-sign-in.md)
 
-The hosted coach reads the server-side `SCHOLAR_OPENAI_API_KEY` setting. Local development also accepts `OPENAI_API_KEY`. For local development, use the ignored `.env.local` in the checkout where you run the app. Its default model is `gpt-4.1-mini`. The revision library works independently of the live connection. Study notes, Google Docs bookmarks, and review progress are saved in the current browser.
+The hosted coach reads the server-side `SCHOLAR_OPENAI_API_KEY` setting. Local development also accepts `OPENAI_API_KEY`. For local development, use the ignored `.env.local` in the checkout where you run the app. Its default model is `gpt-4.1-mini`. To add Gemini, open **Connect Gemini** in the studio and verify a dedicated Google AI Studio key. This checks model access without generating a paid answer. The key is encrypted in an HTTP-only cookie scoped to the classroom API for up to 30 days. The connection page can remove it. For a project-wide connection, configure the private server variable `SCHOLAR_GEMINI_API_KEY`; `SCHOLAR_GEMINI_MODEL` optionally overrides the default Gemini model. The revision library works independently of the live connection. Study notes, Google Docs bookmarks, and review progress are saved in the current browser.
 
 ## Assignment workspace
 

@@ -77,3 +77,14 @@
 .ls-search-note { color:var(--studio-muted); font-size:.86rem; margin:0 0 .5rem; }
 .ls-found h4 { font-weight:600; margin:.7rem 0 .3rem; font-size:.88rem; color:var(--studio-muted); }
 .ls-change-level { border:0; background:transparent; color:#51399b; text-decoration:underline; text-underline-offset:.18em; font-weight:580; font-size:.9rem; padding:.4rem; }
+.ls-options { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:.35rem; }
+.ls-thread { margin:.7rem 0; }
+.ls-thread > h2 { color:var(--studio-muted); font-weight:600; line-height:1.5; font-size:.87rem; margin:.4rem 0; }
+.ls-previous { border-bottom:1px solid var(--studio-rule); padding:.4rem .2rem; overflow-wrap:anywhere; }
+.ls-previous summary { cursor:pointer; color:#503b78; font-size:.94rem; }
+.ls-previous[open] { padding-bottom:.75rem; }
+.ls-previous[open] summary { margin-bottom:.55rem; font-weight:600; }
+.ls-answer + .ls-composer, .ls-thread + .ls-composer { margin-top:.7rem; }
+@media (max-width:600px) { .ls-tools { flex-wrap:wrap; } .ls-options { justify-content:flex-start; } }
+.ls-coach-settings { color:#503b78; font-size:.86rem; text-underline-offset:.2em; text-decoration:underline; margin-right:.25rem; }
+.ls-turn-number { color:var(--studio-muted); display:inline-block; font-size:.8rem; margin-right:.35rem; }

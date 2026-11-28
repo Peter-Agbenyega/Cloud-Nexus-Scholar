@@ -1,0 +1,16 @@
+.scholar-connect { max-width: 44rem; margin: 0 auto; padding: clamp(2rem, 5vw, 4rem) 1.25rem; color: #2d293a; font: 1.03rem/1.65 "Inter", system-ui, sans-serif; }
+.scholar-connect h1 { font: 600 clamp(2rem, 5vw, 3rem)/1.12 Georgia, serif; margin: 1.5rem 0 1rem; letter-spacing: -.035em; }
+.scholar-connect a, .sc-remove { color: #54379d; text-decoration: underline; text-underline-offset: .18em; }
+.sc-instructions { list-style: decimal; padding-left: 1.4rem; margin: 1.35rem 0; }
+.sc-instructions li { padding-left: .3rem; margin-bottom: .6rem; }
+.sc-form { background: #fff; border: 1px solid #d9d4e2; border-radius: .75rem; padding: 1.25rem; }
+.sc-form form { display: grid; gap: .6rem; }
+.sc-form input { border: 1px solid #81788f; border-radius: .4rem; background: #fff; color: #242030; padding: .55rem .75rem; width: 100%; }
+.sc-form label { font-weight: 600; }
+.sc-form button[type=submit] { border-radius: .4rem; color: white; background: #584196; padding: .55rem 1rem; justify-self: start; font-weight: 600; }
+.sc-form button:disabled { opacity: .65; }
+.sc-remove { display: block; margin: .9rem 0; }
+.sc-form p { margin: .65rem 0; }
+.sc-form [role=alert] { color: #90331b; }
+.sc-info, .sc-back { font-size: .92rem; }
+.sc-info { margin-top: 1rem; }

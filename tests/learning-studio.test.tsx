@@ -28,35 +28,110 @@ describe("document creation studio", () => {
 
   it("loads a linked topic without sending it and only searches the resource collection on request", async () => {
     route.query = "topic=Kubernetes";
-    const fetch = vi.fn().mockResolvedValue(Response.json({resources:[{title:"Learn search result",url:"https://learn.microsoft.com/en-us/training/"}]})); vi.stubGlobal("fetch",fetch);
+    const fetch = vi.fn().mockImplementation(async (url: string) => Response.json(url === "/api/classroom"
+      ? {providers:["openai"]} : {resources:[{title:"Learn search result",url:"https://learn.microsoft.com/en-us/training/"}]}));
+    vi.stubGlobal("fetch",fetch);
     render(<LearningStudio />);
     await waitFor(() => expect(screen.getByLabelText("Your question")).toHaveValue("Kubernetes"));
     fireEvent.click(screen.getByRole("button", {name:"Find links"}));
-    expect(fetch).not.toHaveBeenCalled();
+    expect(fetch.mock.calls.every(([,init]) => !init?.method)).toBe(true);
     fireEvent.click(screen.getByRole("button", {name:"Search",exact:true}));
     const results = await screen.findByRole("region", {name:"Search results"});
     const link = within(results).getAllByRole("link")[0];
     fireEvent.click(within(results).getByRole("button",{name:"Insert link to "+link.textContent}));
     await waitFor(() => expect(within(screen.getByRole("textbox",{name:"Document body"})).getByRole("link")).toHaveAttribute("href",link.getAttribute("href")));
     expect(await screen.findByRole("link",{name:"Learn search result"})).toBeInTheDocument();
-    expect(fetch).toHaveBeenCalledTimes(1);
-    expect(fetch.mock.calls[0][0]).toBe("/api/learning-links");
-    expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({q:"Kubernetes"});
+    const searches = fetch.mock.calls.filter(([url])=>url === "/api/learning-links");
+    expect(searches).toHaveLength(1);
+    expect(JSON.parse(searches[0][1].body)).toEqual({q:"Kubernetes"});
   });
   it("switches an answered question to professional level and keeps the live explanation", async () => {
     const answer = {answer:"The reconciliation loop compares desired and observed state.",steps:["Compare replica counts."],resources:[],practice:"Describe the desired state."};
-    const fetch = vi.fn().mockImplementation(() => Promise.resolve(Response.json(answer)));
+    const fetch = vi.fn().mockImplementation((_url, init) => Promise.resolve(Response.json(init?.method === "POST" ? answer : {providers:["openai"]})));
     vi.stubGlobal("fetch", fetch);
     render(<LearningStudio />);
+    await waitFor(() => expect(screen.getByRole("textbox",{name:"Document body"})).toHaveAttribute("contenteditable","true"));
     fireEvent.change(screen.getByLabelText("Your question"), {target:{value:"What is Kubernetes?"}});
     fireEvent.click(screen.getByRole("button",{name:"Explain",exact:true}));
-    expect(await screen.findByText("Live coach · Simple")).toBeInTheDocument();
+    expect(await screen.findByText("OpenAI · Simple")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button",{name:"Go deeper"}));
-    expect(await screen.findByText("Live coach · Professional")).toBeInTheDocument();
-    const request = JSON.parse(fetch.mock.calls[1][1].body);
+    expect(await screen.findByText("OpenAI · Professional")).toBeInTheDocument();
+    const request = JSON.parse(fetch.mock.calls.filter(([,init])=>init?.method === "POST")[1][1].body);
     expect(request.question).toBe("What is Kubernetes?");
     expect(request.level).toBe("professional");
     expect(request.history).toHaveLength(2);
   });
 
+
+  it("restores each document's conversation and sends earlier steps, practice and links to the selected coach", async () => {
+    const received: {question:string; provider:string; history:{role:string; content:string}[]}[] = [];
+    const fetch = vi.fn().mockImplementation(async (_url, init) => {
+      if (init.method !== "POST") return Response.json({providers:["openai","gemini"]});
+      const request = JSON.parse(init.body);
+      received.push(request);
+      return Response.json({provider: request.provider, answer: "The answer to " + request.question,
+        steps:["Check the replica count."], practice:"Suppose the clinic requests three Pods.",
+        resources:[{title:"Read the Kubernetes overview",url:"https://kubernetes.io/docs/concepts/overview/"}]});
+    });
+    vi.stubGlobal("fetch",fetch);
+    const app = render(<LearningStudio/>);
+    await waitFor(() => expect(screen.getByRole("textbox",{name:"Document body"})).toHaveAttribute("contenteditable","true"));
+    fireEvent.change(screen.getByLabelText("Your question"),{target:{value:"Explain Kubernetes"}});
+    fireEvent.click(screen.getByRole("button",{name:"Explain",exact:true}));
+    await screen.findByRole("button",{name:"Send follow-up"});
+    expect(screen.getByText("OpenAI · Simple")).toBeVisible();
+    fireEvent.change(screen.getByLabelText("AI coach"),{target:{value:"gemini"}});
+    for (let i=1;i<=4;i++) {
+      fireEvent.change(screen.getByLabelText("Your follow-up"),{target:{value:"Explain step "+i}});
+      fireEvent.click(screen.getByRole("button",{name:"Send follow-up"}));
+      await screen.findByRole("heading",{name:"Explain step "+i,exact:true});
+    }
+    const last = received.at(-1)!;
+    expect(last.provider).toBe("gemini");
+    expect(last.history).toHaveLength(8);
+    expect(last.history[0].content).toBe("Explain Kubernetes");
+    expect(last.history[1].content).toContain("Check the replica count.");
+    expect(last.history[1].content).toContain("Suppose the clinic requests three Pods.");
+    expect(last.history[1].content).toContain("https://kubernetes.io/");
+    await screen.findByText("Saved on this device");
+    app.unmount();
+    render(<LearningStudio/>);
+    expect(await screen.findByRole("heading",{name:"Explain step 4"})).toBeVisible();
+    expect(screen.getByText("Gemini · Simple")).toBeVisible();
+    expect(screen.getByRole("region",{name:"Earlier exchanges"}).querySelectorAll("summary").length).toBeGreaterThanOrEqual(4);
+    fireEvent.click(screen.getByLabelText("Open document menu"));
+    fireEvent.click(screen.getByRole("button",{name:"New document"}));
+    expect(screen.getByLabelText("Your question")).toHaveValue("");
+    expect(screen.queryByRole("article",{name:"Coach answer"})).toBeNull();
+    fireEvent.change(screen.getByLabelText("Your question"),{target:{value:"Explain backups"}});
+    fireEvent.click(screen.getByRole("button",{name:"Explain",exact:true}));
+    await screen.findByRole("heading",{name:"Explain backups"});
+    expect(received.at(-1)?.history).toEqual([]);
+    fireEvent.click(screen.getByLabelText("Open document menu"));
+    fireEvent.click(screen.getByRole("button",{name:"Explain Kubernetes",exact:true}));
+    expect(screen.getByRole("heading",{name:"Explain step 4"})).toBeVisible();
+    expect(screen.queryByRole("heading",{name:"Explain backups"})).toBeNull();
+  });
+
+  it("preserves a failed follow-up and the prior response for retry", async () => {
+    const fetch = vi.fn().mockImplementation(async (_url, init) => {
+      if (init.method !== "POST") return Response.json({providers:["openai"]});
+      const request = JSON.parse(init.body);
+      return request.history.length
+        ? Response.json({error:"The provider is temporarily busy."},{status:429})
+        : Response.json({answer:"A Pod runs one or more containers.",steps:[],practice:"",resources:[]});
+    });
+    vi.stubGlobal("fetch",fetch);
+    render(<LearningStudio/>);
+    await waitFor(() => expect(screen.getByRole("textbox",{name:"Document body"})).toHaveAttribute("contenteditable","true"));
+    fireEvent.change(screen.getByLabelText("Your question"),{target:{value:"What is Kubernetes?"}});
+    fireEvent.click(screen.getByRole("button",{name:"Explain",exact:true}));
+    await screen.findByRole("button",{name:"Send follow-up"});
+    fireEvent.change(screen.getByLabelText("Your follow-up"),{target:{value:"Compare that with a Kubernetes service"}});
+    fireEvent.click(screen.getByRole("button",{name:"Send follow-up"}));
+    expect(await screen.findByRole("alert")).toHaveTextContent("The provider is temporarily busy.");
+    expect(screen.getByLabelText("Your follow-up")).toHaveValue("Compare that with a Kubernetes service");
+    expect(screen.getByRole("heading",{name:"What is Kubernetes?"})).toBeVisible();
+    expect(screen.getByRole("link",{name:"Connect Gemini"})).toHaveAttribute("href","/connect/gemini");
+  });
 });

@@ -1,9 +1,20 @@
+import type { StudyAnswer, StudyLevel } from "./studio-learning";
+
+export type StudyConversationTurn = {
+  question: string;
+  answer: StudyAnswer;
+  level: StudyLevel;
+  origin: "live" | "library";
+  provider?: "openai" | "gemini";
+};
+
 export type StudyDocumentRecord = {
   id: string;
   title: string;
   html: string;
   updated: number;
   revision: string;
+  conversation?: StudyConversationTurn[];
 };
 
 export interface StudyStore {
@@ -36,6 +47,7 @@ function savedVersion(doc: StudyDocumentRecord, expected: string | null, existin
     id: conflict ? crypto.randomUUID() : doc.id,
     title: conflict ? (doc.title || "Untitled") + " (conflict copy)" : doc.title,
     html: doc.html,
+    ...(doc.conversation && { conversation: doc.conversation }),
     updated: Date.now(),
     revision,
   };

@@ -5,11 +5,12 @@ import type { ClipboardEvent, FormEvent, ReactNode } from "react";
 import { exportStudyDocument, lessonMarkup, maxImageBytes, safeStudyHtml, studyImage, studyLink } from "@/lib/study-document-markup";
 import type { StudyLessonContent } from "@/lib/study-document-markup";
 import { openStudyStore } from "@/lib/study-document-store";
-import type { StudyDocumentRecord, StudyStore } from "@/lib/study-document-store";
+import type { StudyDocumentRecord, StudyStore, StudyConversationTurn } from "@/lib/study-document-store";
 import "@/app/study-editor.css";
 
 export type { StudyLessonContent };
 export interface StudyDocumentEditorHandle {
+  saveConversation: (documentId: string, turns: StudyConversationTurn[]) => void;
   appendLesson: (lesson: StudyLessonContent) => void;
   insertLink: (link: {title: string; url: string}) => void;
 }
@@ -31,8 +32,11 @@ function fileData(file: File): Promise<string> {
   });
 }
 
-export const StudyDocumentEditor = forwardRef<StudyDocumentEditorHandle, {children?: ReactNode}>(
-  function StudyDocumentEditor({children}, ref) {
+export const StudyDocumentEditor = forwardRef<StudyDocumentEditorHandle, {
+  children?: ReactNode;
+  onDocumentChange?: (documentId: string, turns: StudyConversationTurn[]) => void;
+}>(
+  function StudyDocumentEditor({children, onDocumentChange}, ref) {
     const paper = useRef<HTMLDivElement>(null);
     const menu = useRef<HTMLDetailsElement>(null);
     const range = useRef<Range | null>(null);
@@ -64,6 +68,7 @@ export const StudyDocumentEditor = forwardRef<StudyDocumentEditorHandle, {childr
     function selectDocument(record: StudyDocumentRecord) {
       if (!paper.current) return;
       active.current = record.id;
+      onDocumentChange?.(record.id, record.conversation || []);
       paper.current.innerHTML = safeStudyHtml(record.html);
       setTitle(record.title); setFormat("p"); setPanel(null); setMessage("");
       range.current = null; editingLink.current = null;
@@ -104,6 +109,7 @@ export const StudyDocumentEditor = forwardRef<StudyDocumentEditorHandle, {childr
             }).catch(() => { /* A saved conflict copy can always be reopened. */ });
             if (active.current === id) {
               active.current = saved.id;
+              if (mounted.current) onDocumentChange?.(saved.id, (latest || saved).conversation || []);
               if (mounted.current) { setTitle(saved.title); setMessage("Another tab edited this document. Your changes were saved in a separate copy."); }
               try { localStorage.setItem(activeKey, saved.id); } catch { /* Optional last-open pointer. */ }
             }
@@ -121,7 +127,7 @@ export const StudyDocumentEditor = forwardRef<StudyDocumentEditorHandle, {childr
       } finally { saving.current = false; }
     }
 
-    function persist(fields: Partial<Pick<StudyDocumentRecord,"title"|"html">>) {
+    function persist(fields: Partial<Pick<StudyDocumentRecord,"title"|"html"|"conversation">>) {
       const previous = notes.current.get(active.current);
       if (!previous) return;
       const next = {...previous,...fields,updated:Date.now()};
@@ -228,7 +234,21 @@ export const StudyDocumentEditor = forwardRef<StudyDocumentEditorHandle, {childr
       setMessage("Link inserted.");
     }
 
-    useImperativeHandle(ref, () => ({appendLesson:addLesson,insertLink:addLink}));
+    useImperativeHandle(ref, () => ({
+      appendLesson: addLesson,
+      insertLink: addLink,
+      saveConversation(id, turns) {
+        if (active.current !== id) return;
+        const current = notes.current.get(id);
+        if (turns.length === 1 && current?.title === defaultTitle && !current.html) {
+          const name = turns[0].question.trim().slice(0,160);
+          setTitle(name);
+          persist({title: name, conversation: turns});
+        } else {
+          persist({conversation: turns});
+        }
+      },
+    }));
 
     function toolbarCommand(command: string, argument?: string) {
       if (!ready) return;
