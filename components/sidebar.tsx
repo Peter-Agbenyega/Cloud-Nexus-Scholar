@@ -16,6 +16,7 @@ const navItems = [
     description: "Paste · Get Answer · Submit",
     badge: "Start Here",
   },
+  { icon: "📖", label: "Revision library", href: "/revision", description: "Lessons, recall and study notes", badge: null },
   { icon: "🗺️", label: "Roadmap", href: "/roadmap", description: "Academic mission control", badge: "Live" },
   { icon: "🎓", label: "Courses", href: "/courses", description: "UMGC course workspace", badge: "Live" },
   { icon: "📅", label: "Planner", href: "/planner", description: "UMGC semester command", badge: "Live" },

@@ -225,6 +225,9 @@ export default function HomePage() {
         <h1 className="mt-3 text-5xl font-semibold text-text">Cloud Nexus Scholar</h1>
         <p className="mt-3 text-lg text-muted">Your private UMGC academic command center</p>
         <div className="mt-6 flex flex-wrap items-center gap-3">
+          <Link href="/revision" className="rounded-full border border-accent bg-accent px-5 py-2 font-semibold text-slate-950 hover:bg-accent/90">
+            Open revision library
+          </Link>
           <span className="rounded-full border border-border/70 px-4 py-2 text-sm text-muted">
             {currentDate || "Loading date..."}
           </span>

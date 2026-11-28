@@ -396,6 +396,9 @@ export default function StudyPage() {
             <p className="mt-3 max-w-3xl text-sm leading-7 text-muted">
               Practice from your real UMGC quiz history.
             </p>
+            <Link href="/revision" className="mt-2 inline-flex font-semibold text-accent hover:underline">
+              Open revision library
+            </Link>
           </div>
           <div className="rounded-full border border-accent/30 bg-accent/10 px-4 py-2 text-sm font-medium text-text">
             {studyQuestions.length} questions in bank
