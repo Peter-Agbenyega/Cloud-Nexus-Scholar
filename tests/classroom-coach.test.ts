@@ -74,6 +74,23 @@ describe("classroom coach", () => {
     expect(provider).toHaveBeenCalledWith("https://api.openai.com/v1/responses", expect.objectContaining({ redirect: "error" }));
   });
 
+  it("attaches the Kubernetes video and picture directly to the server response for the original misspelling", async () => {
+    vi.stubEnv("SCHOLAR_OPENAI_API_KEY", "test-classroom-only");
+    const explanation = { ...reply, answer: "Kubernetes runs containerized applications.", diagram: null };
+    const provider = vi.fn().mockResolvedValue(Response.json({
+      status: "completed", output: [{ type: "message", content: [{ type: "output_text", text: JSON.stringify(explanation) }] }],
+    }));
+    vi.stubGlobal("fetch", provider);
+    const response = await ask({ question: "what is kubenetes", level: "simple" });
+    const data = await response.json();
+    expect(response.status).toBe(200);
+    expect(JSON.parse(JSON.parse(provider.mock.calls[0][1].body).input[0].content).lesson).toBeUndefined();
+    expect(data.resources[0].url).toBe("https://learn.microsoft.com/en-us/shows/azure-videos/how-kubernetes-works");
+    expect(data.image.url).toBe("/learning/kubernetes.svg");
+    expect(data.diagram.steps).toContain("Controller creates a Pod");
+    expect(data.resources.every((link: {url:string}) => !link.url.startsWith("/revision") && !link.url.includes("monitoring"))).toBe(true);
+  });
+
   it("reports upstream quota errors without echoing the raw response", async () => {
     vi.stubEnv("OPENAI_API_KEY", "test-classroom-only");
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({

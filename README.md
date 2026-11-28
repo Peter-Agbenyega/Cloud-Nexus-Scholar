@@ -1,6 +1,8 @@
 # Cloud Nexus Scholar
 
-Cloud Nexus Scholar is a private classroom for cloud computing, cybersecurity, and certification study. Open the home page to ask the coach a question or continue a saved lesson. Choose the simple explanation to learn a concept for the first time, or the professional explanation for an engineering decision and a way to test it. The revision library includes practice and recall questions you can use offline once a lesson is loaded.
+Cloud Nexus Scholar opens to a private study document. Ask a question or use **Find links** to search the learning resources. Choose a simple or professional explanation, then add the answer, illustration or individual link to your document. You can edit the text, insert your own images, switch between documents and export a copy. Your documents are stored in the current browser on this device. The coach receives the questions you send.
+
+The **Menu** opens every existing study area. Course units link to the creation page with the topic filled in. The revision library contains 76 lessons. When the live coach is unavailable, the studio labels answers it can provide from saved lessons.
 
 ## Run your classroom locally
 
@@ -15,11 +17,11 @@ npm run dev -- --hostname localhost
 
 Open [the local classroom](http://localhost:3000) and paste the owner password. Run the first owner setup command once per checkout. The copy command works on subsequent visits. [Owner sign-in details](scripts/owner-sign-in.md)
 
-The live coach reads `OPENAI_API_KEY` from the server environment. For local development, use the ignored `.env.local` in the checkout where you run the app. Its default model is `gpt-4.1-mini`. The revision library works independently of the live connection. Study notes, Google Docs bookmarks, and review progress are saved in the current browser.
+The hosted coach reads the server-side `SCHOLAR_OPENAI_API_KEY` setting. Local development also accepts `OPENAI_API_KEY`. For local development, use the ignored `.env.local` in the checkout where you run the app. Its default model is `gpt-4.1-mini`. The revision library works independently of the live connection. Study notes, Google Docs bookmarks, and review progress are saved in the current browser.
 
 ## Assignment workspace
 
-Earlier coursework and assignment tools remain available in **More tools**.
+Earlier coursework and assignment tools remain available in **Menu**.
 
 ## Academic Agent Workflow
 

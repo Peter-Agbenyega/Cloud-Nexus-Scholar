@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 650 310" width="650" height="310" role="img" aria-labelledby="title desc">
+  <title id="title">Who maintains the attendance app?</title>
+  <desc id="desc">In this example, the school chooses its users in all three models. It maintains the app on IaaS and PaaS. It maintains the guest operating system only on IaaS. The provider maintains the physical servers in all three.</desc>
+  <rect width="650" height="310" rx="16" fill="#f5f5fb"/>
+  <g font-family="system-ui,Arial,sans-serif" fill="#292741">
+    <text x="26" y="40" font-size="25" font-weight="650">Who maintains the attendance app?</text>
+    <g text-anchor="middle" font-size="17" font-weight="650">
+      <text x="300" y="87">IaaS</text><text x="420" y="87">PaaS</text><text x="540" y="87">SaaS</text>
+    </g>
+    <rect x="244" y="104" width="352" height="168" rx="8" fill="#e0e9e8"/>
+    <path d="M252 104H588Q596 104 596 112V146H476V188H356V230H244V112Q244 104 252 104Z" fill="#ded7f3"/>
+    <g fill="none" stroke="#fff" stroke-width="2"><path d="M244 146H596M244 188H596M244 230H596M356 104V272M476 104V272"/></g>
+    <g font-size="17"><text x="26" y="131">User access</text><text x="26" y="173">Application</text><text x="26" y="215">Guest operating system</text><text x="26" y="257">Physical servers</text></g>
+    <g text-anchor="middle" font-size="16">
+      <text x="300" y="131">School</text><text x="420" y="131">School</text><text x="540" y="131">School</text>
+      <text x="300" y="173">School</text><text x="420" y="173">School</text><text x="540" y="173">Provider</text>
+      <text x="300" y="215">School</text><text x="420" y="215">Provider</text><text x="540" y="215">Provider</text>
+      <text x="300" y="257">Provider</text><text x="420" y="257">Provider</text><text x="540" y="257">Provider</text>
+    </g>
+  </g>
+</svg>

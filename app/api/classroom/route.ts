@@ -1,5 +1,5 @@
 import { buildCoachRequest, lessonFor, parseQuestion, readCoachResponse } from "@/lib/classroom-coach";
-import { classroomResourcesFor } from "@/lib/classroom-resources";
+import { enrichStudyAnswer } from "@/lib/studio-learning";
 
 export const runtime = "nodejs";
 export const maxDuration = 45;
@@ -42,7 +42,7 @@ export async function POST(request: Request) {
   }
   const question = await readQuestion(request);
   if (!question) return json({ error: "Enter a question of up to 2,000 characters and select a learning level." }, 400);
-  const key = process.env.OPENAI_API_KEY;
+  const key = process.env.SCHOLAR_OPENAI_API_KEY || process.env.OPENAI_API_KEY;
   if (!key) return json({ error: "The live coach needs a server-side OpenAI connection. Your revision lessons are available." }, 503);
 
   // A burst limit for the single-owner classroom process, separate from the project's billing controls.
@@ -76,16 +76,12 @@ export async function POST(request: Request) {
     }
     const explanation = readCoachResponse(await response.json());
     if (!explanation) return json({ error: "The coach could not finish this explanation. Try a shorter or more specific question." }, 502);
-    let resources = classroomResourcesFor(question.question);
-    if (!resources.length && lesson) resources = classroomResourcesFor(lesson.title + " " + lesson.source);
-    if (!resources.length && /\b(again|that|those|this|it|another|more|example|video)\b/i.test(question.question)) {
+    let answer = enrichStudyAnswer({ ...explanation, resources: [] }, question.question, lesson?.id);
+    if (!answer.resources.length && /\b(again|that|those|this|it|another|more|example|video)\b/i.test(question.question)) {
       const previous = question.history.filter(turn => turn.role === "user").at(-1);
-      if (previous) resources = classroomResourcesFor(question.question + " " + previous.content);
+      if (previous) answer = enrichStudyAnswer(answer, previous.content);
     }
-    if (lesson) {
-      resources = [...resources, { title: lesson.course + " · " + lesson.title, url: "/revision?lesson=" + encodeURIComponent(lesson.id) }];
-    }
-    return json({ ...explanation, resources });
+    return json(answer);
   } catch {
     return json({ error: "The classroom could not reach OpenAI in time. Your revision lessons are available." }, 503);
   }

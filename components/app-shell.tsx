@@ -2,42 +2,56 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { type ReactNode } from "react";
-import { Breadcrumbs } from "@/components/breadcrumbs";
+import { useEffect, useRef, type ReactNode } from "react";
 
-const tools = [
-  ["Course catalog", "/courses"], ["Learning roadmap", "/roadmap"], ["Study planner", "/planner"],
-  ["Assignment tracker", "/assignments"], ["Assignment workspace", "/workspace"], ["Writing and notes", "/library"], ["Practice sandbox", "/sandbox"],
-  ["Study dashboard", "/study"], ["Resource directory", "/resources"], ["Help", "/help"],
+const destinations = [
+  ["Creation page", "/create"], ["Course catalog", "/courses"], ["Revision library", "/revision"],
+  ["Learning roadmap", "/roadmap"], ["Study planner", "/planner"], ["Assignment tracker", "/assignments"],
+  ["Assignment workspace", "/workspace"], ["Writing and notes", "/library"], ["Practice sandbox", "/sandbox"],
+  ["Study dashboard", "/study"], ["Learning resources", "/resources"], ["Help", "/help"],
 ];
 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  if (pathname === "/" || pathname === "/sign-in") return <>{children}</>;
-
-  return (
-    <div className="min-h-screen">
-      <a className="sr-only focus:not-sr-only" href="#lesson-content">Skip to content</a>
-      <header className="border-b border-border bg-panel">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-7 gap-y-3 px-5 py-4 sm:px-8">
-          <Link href="/" className="mr-auto text-lg font-semibold text-text">Cloud Nexus Scholar</Link>
-          <nav aria-label="Classroom" className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted">
-            <Link href="/" className="hover:text-text">Ask the coach</Link>
-            <Link href="/revision" aria-current={pathname === "/revision" ? "page" : undefined} className="hover:text-text">Revision library</Link>
-            <details key={pathname} className="relative">
-              <summary className="cursor-pointer rounded-sm hover:text-text">More tools</summary>
-              <div className="absolute right-0 z-40 mt-3 grid w-56 gap-1 rounded-xl border border-border bg-panel p-2 shadow-xl">
-                {tools.map(([title, href]) => <Link className="rounded-lg px-3 py-2 hover:bg-panelAlt hover:text-text" aria-current={pathname === href ? "page" : undefined} key={href} href={href}>{title}</Link>)}
-                <form action="/api/session/logout" method="post"><button className="w-full rounded-lg px-3 py-2 text-left hover:bg-panelAlt hover:text-text">Sign out</button></form>
-              </div>
-            </details>
-          </nav>
+  const menu = useRef<HTMLDetailsElement>(null);
+  const studio = pathname === "/" || pathname === "/create";
+  useEffect(() => {
+    const element = menu.current;
+    if (!element) return;
+    element.open = false;
+    function dismiss(event: PointerEvent) {
+      if (event.target instanceof Node && !element?.contains(event.target)) element?.removeAttribute("open");
+    }
+    document.addEventListener("pointerdown", dismiss);
+    return () => document.removeEventListener("pointerdown", dismiss);
+  }, [pathname]);
+  if (pathname === "/sign-in") return <>{children}</>;
+  return <div className={studio ? "scholar-studio-shell" : "min-h-screen"}>
+    <a className="scholar-skip" href="#lesson-content">Skip to content</a>
+    <header className="scholar-bar">
+      <nav aria-label="Classroom navigation" className="scholar-bar-inner">
+        <Link href="/create" className="scholar-wordmark">
+          <span aria-hidden="true" className="scholar-mark"><i /><i /></span>
+          <span>Cloud Nexus <strong>Scholar</strong></span>
+        </Link>
+        <div className="scholar-nav-end">
+          <Link href="/create" aria-current={studio ? "page" : undefined}>Create</Link>
+          <Link href="/revision" aria-current={pathname === "/revision" ? "page" : undefined}>Lessons</Link>
+          <details ref={menu} onKeyDown={event => {
+            if (event.key === "Escape" && menu.current?.open) {
+              menu.current.open = false;
+              menu.current.querySelector("summary")?.focus();
+            }
+          }}>
+            <summary>Menu <span aria-hidden="true">⌄</span></summary>
+            <div className="scholar-menu-items">
+              {destinations.map(([label, href]) => <Link key={href} href={href} onClick={() => menu.current?.removeAttribute("open")} aria-current={pathname === href ? "page" : undefined}>{label}</Link>)}
+              <form action="/api/session/logout" method="post"><button type="submit">Sign out</button></form>
+            </div>
+          </details>
         </div>
-      </header>
-      <main id="lesson-content" className="mx-auto min-h-[80vh] w-full max-w-7xl px-5 py-6 sm:px-8">
-        <div className="mb-5"><Breadcrumbs /></div>
-        {children}
-      </main>
-    </div>
-  );
+      </nav>
+    </header>
+    {studio ? children : <main id="lesson-content" className="mx-auto min-h-[80vh] w-full max-w-7xl px-5 py-6 sm:px-8">{children}</main>}
+  </div>;
 }

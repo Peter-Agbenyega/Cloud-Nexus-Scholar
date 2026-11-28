@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 
 import { PromptInputTemplate } from "@/components/prompt-input-template";
-import { TutorPanel } from "@/components/tutor-panel";
+import Link from "next/link";
 import { WritingScanner } from "@/components/writing-scanner";
 import {
   countWords,
@@ -139,7 +139,6 @@ export function AssignmentWorkspace({
   description,
   wordCount,
   courseCode,
-  courseName,
   rubric,
   dueDate,
   onAssignmentUpdate,
@@ -492,15 +491,10 @@ export function AssignmentWorkspace({
             </div>
           </div>
 
-          <TutorPanel
-            courseCode={courseCode}
-            courseName={courseName}
-            topicTitle={title}
-            initialMode={type === "discussion" ? "discussion" : "assignment"}
-            unitContext={compiledPrompt}
-            initialPrompt={`Use this prompt template to help me cover every section, map evidence to the rubric, and keep the tone natural and direct.`}
-            initialPromptMode={type === "discussion" ? "discussion" : "assignment"}
-          />
+          <Link href={{ pathname: "/create", query: { topic: title } }}
+            className="inline-block rounded-full border border-border px-4 py-2 text-sm text-accent">
+            Study this assignment in a document
+          </Link>
         </div>
       ) : null}
 

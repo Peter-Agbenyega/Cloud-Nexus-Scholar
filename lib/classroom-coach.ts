@@ -1,4 +1,5 @@
 import lessons from "./revision-lessons.json";
+import { matchedLesson } from "./studio-learning";
 
 type Turn = { role: "user" | "assistant"; content: string };
 export type CoachQuestion = {
@@ -36,39 +37,9 @@ export function parseQuestion(body: unknown): CoachQuestion | null {
   };
 }
 
-const stopWords = new Set("about again also and are can could does explain for give how into its lesson like more should show tell than that the their them then there these they this use used uses using want what when which who why with would you your".split(" "));
-
-function tokens(text: string): Set<string> {
-  const words = text.toLowerCase().match(/[a-z0-9]+/g) ?? [];
-  return new Set(words.filter(word => word.length >= 2 && !stopWords.has(word)));
-}
-
-const index = lessons.map(lesson => ({
-  lesson,
-  title: tokens([lesson.title, lesson.course, lesson.source].join(" ")),
-  body: tokens(lesson.explain),
-}));
-
 export function lessonFor(question: CoachQuestion) {
-  if (question.lessonId) {
-    const selected = lessons.find(lesson => lesson.id === question.lessonId);
-    if (selected) return selected;
-  }
-  const query = tokens(question.question);
-  let best = 0;
-  let match: (typeof lessons)[number] | undefined;
-  for (const entry of index) {
-    let score = 0;
-    for (const word of query) {
-      if (entry.title.has(word)) score += 3;
-      if (entry.body.has(word)) score += 1;
-    }
-    if (score >= 3 && score > best) {
-      best = score;
-      match = entry.lesson;
-    }
-  }
-  return match;
+  const selected = question.lessonId && lessons.find(lesson => lesson.id === question.lessonId);
+  return selected || matchedLesson(question.question);
 }
 
 const stringList = { type: "array", items: { type: "string" } };

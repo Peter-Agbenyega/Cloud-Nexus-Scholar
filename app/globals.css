@@ -53,3 +53,27 @@ a {
 .balance-text {
   text-wrap: balance;
 }
+
+.scholar-studio-shell { min-height: 100vh; background: #f6f5f9; }
+.scholar-skip { position: fixed; top: 4px; left: 8px; z-index: 100; transform: translateY(-200%); background: #fff; color: #372a61; padding: .5rem; }
+.scholar-skip:focus { transform: translateY(0); }
+.scholar-bar { position: relative; z-index: 20; background: #fff; border-bottom: 1px solid #e1dee8; color: #29243e; font-family: "Inter", system-ui, sans-serif; }
+.scholar-bar-inner { max-width: 86rem; min-height: 3.9rem; margin: auto; padding: .5rem clamp(1rem, 4vw, 4rem); display: flex; align-items: center; justify-content: space-between; gap: .7rem; }
+.scholar-wordmark, .scholar-nav-end, .scholar-nav-end summary { display: flex; align-items: center; }
+.scholar-wordmark { gap: .65rem; font-size: 1.07rem; letter-spacing: -.045em; font-weight: 550; }
+.scholar-wordmark strong { font-weight: 730; }
+.scholar-mark { display: grid; grid-template-columns: repeat(2,7px); align-items:center; justify-content:center; gap:2px; width: 30px; height: 30px; background: #59409c; border-radius: 8px; }
+.scholar-mark i { display: block; height: 13px; background: #fff; border-radius: 2px 4px 1px 1px; transform: skewY(10deg); }
+.scholar-mark i+i { opacity: .77; transform: skewY(-10deg); border-radius: 4px 2px 1px 1px; }
+.scholar-nav-end { gap: clamp(.55rem, 2vw, 1.5rem); color: #514e5d; font-size: .9rem; font-weight: 550; }
+.scholar-nav-end a[aria-current=page] { color: #5533a1; }
+.scholar-nav-end a:hover, .scholar-nav-end summary:hover { color: #5738a1; }
+.scholar-bar :focus-visible { outline: 2px solid #7551be; outline-offset: 4px; }
+.scholar-nav-end details { position: relative; }
+.scholar-nav-end summary { cursor: pointer; list-style: none; gap: .25rem; }
+.scholar-nav-end summary::-webkit-details-marker { display:none; }
+.scholar-menu-items { position:absolute; right:0; top:calc(100% + 1rem); z-index:40; width:14rem; max-height:70vh; overflow:auto; padding:.4rem; border:1px solid #ddd9e8; background:#fff; box-shadow:0 8px 28px #34244b17; border-radius:.75rem; }
+.scholar-menu-items a, .scholar-menu-items button { display:block; width:100%; text-align:left; padding:.5rem .7rem; border-radius:.4rem; }
+.scholar-menu-items a:hover, .scholar-menu-items button:hover { background:#f1edf8; }
+.scholar-menu-items form { border-top:1px solid #e6e2eb; padding-top:.25rem; margin-top:.25rem; }
+@media (max-width:400px) { .scholar-bar-inner { padding-inline:.65rem; } .scholar-wordmark { font-size:.94rem; gap:.35rem; } .scholar-nav-end { font-size:.84rem; } }

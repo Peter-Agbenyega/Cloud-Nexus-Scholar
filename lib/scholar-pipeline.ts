@@ -10,7 +10,7 @@ export type ScholarPipelineResult = {
   finalAnswer: string;
   sources: string[];
   rubricCheck: string;
-  confidence: number;
+  confidence: string | number;
   gptDraft: string;
 };
 

@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 328" width="640" height="328" role="img" aria-labelledby="title desc">
+  <title id="title">How Kubernetes restores a missing Pod</title>
+  <desc id="desc">A Deployment requests two copies of an app. When one Pod disappears, the ReplicaSet controller creates a replacement Pod. A scheduler assigns the new Pod to a node and a kubelet starts its containers.</desc>
+  <defs>
+    <pattern id="dots" width="12" height="12" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#d0ded8"/></pattern>
+    <g id="healthy">
+      <rect width="80" height="42" rx="10" fill="#d7efe3" stroke="#58836b" stroke-width="1.5"/>
+      <circle cx="16" cy="21" r="4" fill="#237359"/>
+      <text x="29" y="27" font-size="18" fill="#173c33">Pod</text>
+    </g>
+  </defs>
+  <rect width="640" height="328" rx="16" fill="#f3f7f3"/>
+  <rect width="640" height="328" rx="16" fill="url(#dots)" opacity=".55"/>
+  <g font-family="system-ui,Arial,sans-serif" fill="#173c33">
+    <text x="26" y="42" font-size="25" font-weight="650">A Deployment asks for two Pods</text>
+    <text x="26" y="71" font-size="16">Kubernetes compares the desired count with the current count.</text>
+    <g transform="translate(25 96)">
+      <rect width="278" height="170" rx="12" fill="white" stroke="#bfd0c7"/>
+      <text x="17" y="35" font-size="17" font-weight="650">One Pod is missing</text>
+      <use href="#healthy" x="18" y="65"/>
+      <rect x="115" y="65" width="80" height="42" rx="10" stroke="#96694f" stroke-dasharray="5 4" stroke-width="2" fill="#fbf2ea"/>
+      <text x="19" y="143" fill="#485c52" font-size="16">1 running · 2 requested</text>
+    </g>
+    <path d="M309 181h18m-5-5 5 5-5 5" stroke="#375e4c" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <g transform="translate(337 96)">
+      <rect width="278" height="170" rx="12" fill="white" stroke="#bfd0c7"/>
+      <text x="17" y="35" font-size="17" font-weight="650">A replacement starts</text>
+      <use href="#healthy" x="18" y="65"/><use href="#healthy" x="115" y="65"/>
+      <text x="19" y="143" fill="#485c52" font-size="16">2 running · 2 requested</text>
+    </g>
+    <text x="26" y="301" font-size="16">The replacement needs a worker node with spare capacity.</text>
+  </g>
+</svg>
