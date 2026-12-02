@@ -14,6 +14,7 @@ export type StudyDocumentRecord = {
   html: string;
   updated: number;
   revision: string;
+  topicKey?: string;
   conversation?: StudyConversationTurn[];
 };
 
@@ -47,6 +48,7 @@ function savedVersion(doc: StudyDocumentRecord, expected: string | null, existin
     id: conflict ? crypto.randomUUID() : doc.id,
     title: conflict ? (doc.title || "Untitled") + " (conflict copy)" : doc.title,
     html: doc.html,
+    ...(typeof doc.topicKey === "string" && { topicKey: doc.topicKey }),
     ...(doc.conversation && { conversation: doc.conversation }),
     updated: Date.now(),
     revision,

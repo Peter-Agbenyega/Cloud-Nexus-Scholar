@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { LearningStudio } from "@/components/LearningStudio";
 
 const route = vi.hoisted(() => ({ query: "" }));
@@ -133,5 +133,75 @@ describe("document creation studio", () => {
     expect(screen.getByLabelText("Your follow-up")).toHaveValue("Compare that with a Kubernetes service");
     expect(screen.getByRole("heading",{name:"What is Kubernetes?"})).toBeVisible();
     expect(screen.getByRole("link",{name:"Connect Gemini"})).toHaveAttribute("href","/connect/gemini");
+  });
+
+  it("opens a separate document for a linked topic and restores each document's notes and history", async () => {
+    const requests: { question: string; history: { content: string }[] }[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (_url, init) => {
+      if (init.method !== "POST") return Response.json({providers:["openai"]});
+      const request = JSON.parse(init.body);
+      requests.push(request);
+      return Response.json({answer:"Explanation for " + request.question,steps:[],practice:"",resources:[]});
+    }));
+    const legacy = render(<LearningStudio/>);
+    const body = screen.getByRole("textbox", {name:"Document body"});
+    await waitFor(() => expect(body).toHaveAttribute("contenteditable","true"));
+    fireEvent.change(screen.getByLabelText("Document title"), {target:{value:"My old document"}});
+    body.innerHTML = "<p>Earlier switch notes</p>";
+    fireEvent.input(body);
+    fireEvent.change(screen.getByLabelText("Your question"), {target:{value:"How does a switch work?"}});
+    fireEvent.click(screen.getByRole("button",{name:"Explain",exact:true}));
+    await screen.findByRole("heading",{name:"How does a switch work?"});
+    await screen.findByText("Saved on this device");
+    legacy.unmount();
+
+    route.query = "topic=Linux+permissions";
+    const topic = render(<LearningStudio/>);
+    await waitFor(() => expect(screen.getByLabelText("Document title")).toHaveValue("Linux permissions"));
+    expect(screen.getByLabelText("Your question")).toHaveValue("Linux permissions");
+    expect(screen.getByRole("textbox",{name:"Document body"})).toBeEmptyDOMElement();
+    expect(screen.queryByText("Earlier switch notes")).toBeNull();
+    fireEvent.click(screen.getByRole("button",{name:"Explain",exact:true}));
+    await screen.findByRole("heading",{name:"Linux permissions"});
+    expect(requests.at(-1)?.history).toEqual([]);
+    fireEvent.click(screen.getByRole("button",{name:"Find links"}));
+    fireEvent.click(screen.getByRole("button",{name:"Ask coach"}));
+    fireEvent.change(screen.getByLabelText("Your follow-up"), {target:{value:"What about read permission?"}});
+    fireEvent.click(screen.getByRole("button",{name:"Send follow-up"}));
+    await screen.findByRole("heading",{name:"What about read permission?"});
+    expect(requests.at(-1)?.history[0].content).toBe("Linux permissions");
+
+    fireEvent.click(screen.getByLabelText("Open document menu"));
+    fireEvent.click(screen.getByRole("button",{name:"My old document"}));
+    expect(screen.getByRole("textbox",{name:"Document body"})).toHaveTextContent("Earlier switch notes");
+    expect(screen.getByRole("heading",{name:"How does a switch work?"})).toBeVisible();
+    topic.unmount();
+    route.query = "view=documents";
+    const files = render(<LearningStudio/>);
+    expect(await screen.findByRole("heading",{name:"How does a switch work?"})).toBeVisible();
+    route.query = "topic=Linux+permissions";
+    files.rerender(<LearningStudio/>);
+    expect(await screen.findByRole("heading",{name:"What about read permission?"})).toBeVisible();
+    expect(screen.queryByText("Earlier switch notes")).toBeNull();
+    expect(screen.getByLabelText("Your follow-up")).toHaveValue("");
+  });
+
+  it("discards a previous topic's late provider response when the linked topic changes", async () => {
+    let respond!: (response: Response) => void;
+    vi.stubGlobal("fetch", vi.fn(async (_url, init) => {
+      if (init.method !== "POST") return Response.json({providers:["openai"]});
+      return new Promise<Response>(resolve => { respond = resolve; });
+    }));
+    route.query = "topic=Networking";
+    const app = render(<LearningStudio/>);
+    await waitFor(() => expect(screen.getByRole("button",{name:"Explain",exact:true})).toBeEnabled());
+    fireEvent.click(screen.getByRole("button",{name:"Explain",exact:true}));
+    await screen.findByRole("button",{name:"Thinking…"});
+    route.query = "topic=Linux";
+    app.rerender(<LearningStudio/>);
+    await waitFor(() => expect(screen.getByLabelText("Your question")).toHaveValue("Linux"));
+    await act(async () => respond(Response.json({answer:"Old topic response",steps:[],practice:"",resources:[]})));
+    expect(screen.queryByText("Old topic response")).toBeNull();
+    expect(screen.getByRole("button",{name:"Explain",exact:true})).toBeEnabled();
   });
 });

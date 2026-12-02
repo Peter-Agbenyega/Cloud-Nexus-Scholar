@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, type ReactNode } from "react";
 
 const destinations = [
-  ["Creation page", "/create"], ["Course catalog", "/courses"], ["Revision library", "/revision"],
+  ["Guided notebook", "/create"], ["Study documents", "/create?view=documents"], ["Course catalog", "/courses"], ["Revision library", "/revision"],
   ["Learning roadmap", "/roadmap"], ["Study planner", "/planner"], ["Assignment tracker", "/assignments"],
   ["Assignment workspace", "/workspace"], ["Writing and notes", "/library"], ["Practice sandbox", "/sandbox"],
   ["Study dashboard", "/study"], ["Learning resources", "/resources"], ["Help", "/help"],

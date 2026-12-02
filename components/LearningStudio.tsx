@@ -4,17 +4,16 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { StudyDocumentEditor, type StudyDocumentEditorHandle } from "./StudyDocumentEditor";
+import { StudyDocumentEditor, type StudyDocumentEditorHandle, type StudyTopic } from "./StudyDocumentEditor";
 import { offlineStudyAnswer, searchStudyResources, type StudyAnswer } from "@/lib/studio-learning";
-import { conversationHistory } from "@/lib/study-conversation";
-import type { StudyConversationTurn as Turn } from "@/lib/study-document-store";
+import { conversationHistory, isStudyAnswer, isStudyTurn } from "@/lib/study-conversation";
+import type { StudyConversationTurn as Turn, StudyDocumentRecord } from "@/lib/study-document-store";
 import lessons from "@/lib/revision-lessons.json";
 
 type Level = "simple" | "professional";
 type Resource = { title: string; url: string };
 type Provider = "openai" | "gemini";
 const providerName = {openai: "OpenAI", gemini: "Gemini"};
-type InputContext = { text: string; lessonId?: string };
 type IconName = "coach" | "search" | "send" | "link" | "video" | "add" | "close";
 
 function Icon({ name }: { name: IconName }) {
@@ -30,7 +29,7 @@ function Icon({ name }: { name: IconName }) {
   return <svg className="ls-icon" width="18" height="18" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{paths[name]}</svg>;
 }
 
-function InputLocation({ onContext }: { onContext: (value: InputContext) => void }) {
+function InputLocation({ onContext }: { onContext: (value: StudyTopic | null) => void }) {
   const params = useSearchParams();
   const applied = useRef<string | null>(null);
   useEffect(() => {
@@ -38,17 +37,20 @@ function InputLocation({ onContext }: { onContext: (value: InputContext) => void
     if (applied.current === location) return;
     applied.current = location;
     const lesson = lessons.find(item => item.id === params.get("lesson"));
-    let text = params.get("q") || params.get("topic") || lesson?.title || "";
+    const topic = params.get("topic")?.trim();
+    let question = params.get("q")?.trim() || "";
     if (params.get("from") === "course") {
       try {
         const fromCourse = sessionStorage.getItem("scholar:studio:prompt");
         if (fromCourse) {
-          text = fromCourse;
+          question = fromCourse.trim();
           sessionStorage.removeItem("scholar:studio:prompt");
         }
       } catch { /* The ordinary question field works without browser storage. */ }
     }
-    if (text || lesson) onContext({ text, lessonId: lesson?.id });
+    const title = lesson?.title || topic || question;
+    const key = lesson ? "lesson:" + lesson.id : topic ? "topic:" + topic.toLowerCase() : "prompt:" + question;
+    onContext(title ? { key, title, question: question || title, explicitQuestion: Boolean(question) } : null);
   }, [params, onContext]);
   return null;
 }
@@ -96,21 +98,6 @@ function AnswerBody({ turn, onInsert }: { turn: Turn; onInsert: (resource: Resou
   </>;
 }
 
-function isAnswer(value: unknown): value is StudyAnswer {
-  if (!value || typeof value !== "object") return false;
-  const data = value as Partial<StudyAnswer>;
-  const strings = (v: unknown): v is string[] => Array.isArray(v) && v.every(item => typeof item === "string");
-  return typeof data.answer === "string" && typeof data.practice === "string" && strings(data.steps) &&
-    Array.isArray(data.resources) && data.resources.every(link => link && typeof link.title === "string" && typeof link.url === "string") &&
-    (!data.diagram || (typeof data.diagram.title === "string" && strings(data.diagram.steps))) &&
-    (!data.image || (typeof data.image.alt === "string" && typeof data.image.url === "string"));
-}
-
-function validTurn(turn: Turn) {
-  return turn && typeof turn.question === "string" && (turn.level === "simple" || turn.level === "professional") &&
-    (turn.origin === "library" || turn.origin === "live") && isAnswer(turn.answer);
-}
-
 export function LearningStudio() {
   const editorRef = useRef<StudyDocumentEditorHandle>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -155,19 +142,25 @@ export function LearningStudio() {
     linkRequest.current?.abort(); linkRequest.current = null;
     setPending(false); setSearched(""); setWebLinks([]); setLinkStatus("idle"); setError(""); setNotice("");
   }
-  const onDocumentChange = useCallback((id: string, history: Turn[]) => {
-    if (documentId.current === id) return;
-    const switching = Boolean(documentId.current);
-    documentId.current = id;
+  const onDocumentChange = useCallback((record: StudyDocumentRecord, suggestedQuestion?: string) => {
+    if (documentId.current === record.id && suggestedQuestion === undefined) return;
+    documentId.current = record.id;
     clearRequests();
-    setTurns(Array.isArray(history) ? history.filter(validTurn) : []);
+    setTurns(Array.isArray(record.conversation) ? record.conversation.filter(isStudyTurn) : []);
     setAnswerHidden(false);
-    if (switching) { setQuestion(""); setLessonId(undefined); setMode("ask"); }
+    setQuestion(suggestedQuestion || "");
+    setLessonId(typeof record.topicKey === "string" && record.topicKey.startsWith("lesson:") ? record.topicKey.slice(7) : undefined);
+    setMode("ask");
   }, []);
-  const onContext = useCallback(({text,lessonId: id}:InputContext) => {
-    clearRequests();
-    setQuestion(text); setLessonId(id); setMode("ask");
+  const onContext = useCallback((topic: StudyTopic | null) => {
+    editorRef.current?.openTopic(topic);
   }, []);
+
+  function showDocumentsUrl() {
+    const url = new URL(window.location.href);
+    if (!["q", "topic", "lesson", "from"].some(key => url.searchParams.has(key))) return;
+    window.history.replaceState(null, "", "/create?view=documents");
+  }
 
   const active = turns.at(-1);
   const matchedLinks = searched ? searchStudyResources(searched) : [];
@@ -236,7 +229,7 @@ export function LearningStudio() {
       });
       status = response.status;
       const data = await response.json().catch(() => null);
-      if (response.ok && isAnswer(data)) {
+      if (response.ok && isStudyAnswer(data)) {
         result = data;
         if ("provider" in data && (data.provider === "gemini" || data.provider === "openai")) respondingProvider = data.provider;
       } else if (!response.ok && typeof data?.error === "string") {
@@ -278,7 +271,7 @@ export function LearningStudio() {
   return <main id="lesson-content" className="learning-studio">
     <h1 className="ls-sr">Learning studio</h1>
     <Suspense fallback={null}><InputLocation onContext={onContext}/></Suspense>
-    <StudyDocumentEditor ref={editorRef} onDocumentChange={onDocumentChange}>
+    <StudyDocumentEditor ref={editorRef} onDocumentChange={onDocumentChange} onChooseDocument={showDocumentsUrl}>
       <section className="ls-coach" id="coach" aria-label="Study coach and resource search">
         <div className="ls-tools">
           <div className="ls-modes" role="group" aria-label="Coach tool">

@@ -1,4 +1,22 @@
+import type { StudyAnswer } from "./studio-learning";
 import type { StudyConversationTurn as Turn } from "./study-document-store";
+
+export function isStudyAnswer(value: unknown): value is StudyAnswer {
+  if (!value || typeof value !== "object") return false;
+  const data = value as Partial<StudyAnswer>;
+  const strings = (v: unknown): v is string[] => Array.isArray(v) && v.every(item => typeof item === "string");
+  return typeof data.answer === "string" && typeof data.practice === "string" && strings(data.steps) &&
+    Array.isArray(data.resources) && data.resources.every(link => link && typeof link.title === "string" && typeof link.url === "string") &&
+    (!data.diagram || (typeof data.diagram.title === "string" && strings(data.diagram.steps))) &&
+    (!data.image || (typeof data.image.alt === "string" && typeof data.image.url === "string"));
+}
+
+export function isStudyTurn(value: unknown): value is Turn {
+  if (!value || typeof value !== "object") return false;
+  const turn = value as Partial<Turn>;
+  return typeof turn.question === "string" && (turn.level === "simple" || turn.level === "professional") &&
+    (turn.origin === "library" || turn.origin === "live") && isStudyAnswer(turn.answer);
+}
 
 const common = new Set(("a an the and or about could should what when where which would have from with does some long again " +
   "more give show explain please compare difference between that this them their they earlier prior previous " +

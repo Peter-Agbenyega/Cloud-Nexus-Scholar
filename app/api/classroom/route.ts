@@ -100,6 +100,10 @@ export async function POST(request: Request) {
       const result = google ? readGeminiResponse(payload) : readCoachResponse(payload);
       if (!result) return json({ error: name + " did not return a complete classroom answer. Try asking about the specific concept you want to learn." }, 502);
       const { topic, ...explanation } = result;
+      if (lesson && "material" in lesson) {
+        // Guided pages use the publisher's curated links. Only the model provider receives the question.
+        return json({ ...explanation, resources: lesson.material.sources, provider });
+      }
       const lessonText = { ...explanation, resources: [] };
       const answer = await enrichCoachResources(lessonText, question, topic, request.signal).catch(() => lessonText);
       return json({ ...answer, provider });

@@ -9,7 +9,9 @@ import type { StudyDocumentRecord, StudyStore, StudyConversationTurn } from "@/l
 import "@/app/study-editor.css";
 
 export type { StudyLessonContent };
+export type StudyTopic = { key: string; title: string; question: string; explicitQuestion: boolean };
 export interface StudyDocumentEditorHandle {
+  openTopic: (topic: StudyTopic | null) => void;
   saveConversation: (documentId: string, turns: StudyConversationTurn[]) => void;
   appendLesson: (lesson: StudyLessonContent) => void;
   insertLink: (link: {title: string; url: string}) => void;
@@ -34,9 +36,10 @@ function fileData(file: File): Promise<string> {
 
 export const StudyDocumentEditor = forwardRef<StudyDocumentEditorHandle, {
   children?: ReactNode;
-  onDocumentChange?: (documentId: string, turns: StudyConversationTurn[]) => void;
+  onDocumentChange?: (document: StudyDocumentRecord, suggestedQuestion?: string) => void;
+  onChooseDocument?: () => void;
 }>(
-  function StudyDocumentEditor({children, onDocumentChange}, ref) {
+  function StudyDocumentEditor({children, onDocumentChange, onChooseDocument}, ref) {
     const paper = useRef<HTMLDivElement>(null);
     const menu = useRef<HTMLDetailsElement>(null);
     const range = useRef<Range | null>(null);
@@ -45,6 +48,7 @@ export const StudyDocumentEditor = forwardRef<StudyDocumentEditorHandle, {
     const notes = useRef(new Map<string, StudyDocumentRecord>());
     const pending = useRef(new Map<string, StudyDocumentRecord>());
     const active = useRef("");
+    const initialTopic = useRef<StudyTopic | null>(null);
     const unsaved = useRef(new Set<string>());
     const saving = useRef(false);
     const beforeReady = useRef<(() => void)[]>([]);
@@ -65,10 +69,10 @@ export const StudyDocumentEditor = forwardRef<StudyDocumentEditorHandle, {
       setChoices(Array.from(notes.current.values()).sort((a,b) => b.updated-a.updated));
     }
 
-    function selectDocument(record: StudyDocumentRecord) {
+    function selectDocument(record: StudyDocumentRecord, suggestedQuestion?: string) {
       if (!paper.current) return;
       active.current = record.id;
-      onDocumentChange?.(record.id, record.conversation || []);
+      onDocumentChange?.(record, suggestedQuestion);
       paper.current.innerHTML = safeStudyHtml(record.html);
       setTitle(record.title); setFormat("p"); setPanel(null); setMessage("");
       range.current = null; editingLink.current = null;
@@ -76,6 +80,20 @@ export const StudyDocumentEditor = forwardRef<StudyDocumentEditorHandle, {
       try { localStorage.setItem(activeKey, record.id); } catch { /* Optional last-open pointer. */ }
       setSaveStatus(!store.current ? "Session only · export to keep a copy" : unsaved.current.has(record.id)
         ? "Unsaved changes" : record.revision ? "Saved on this device" : "New document");
+    }
+
+    function selectTopic(topic: StudyTopic) {
+      const matches = Array.from(notes.current.values()).filter(doc => doc.topicKey === topic.key);
+      const current = matches.find(doc => doc.id === active.current) || matches.sort((a,b) => b.updated-a.updated)[0];
+      const record = current || { ...newDocument(), topicKey: topic.key, title: topic.title.slice(0,160) || defaultTitle };
+      notes.current.set(record.id, record);
+      selectDocument(record, topic.explicitQuestion || !record.conversation?.length ? topic.question : "");
+      if (!current) persist({});
+    }
+
+    function chooseDocument(record: StudyDocumentRecord) {
+      selectDocument(record);
+      onChooseDocument?.();
     }
 
     async function drainWrites() {
@@ -109,7 +127,7 @@ export const StudyDocumentEditor = forwardRef<StudyDocumentEditorHandle, {
             }).catch(() => { /* A saved conflict copy can always be reopened. */ });
             if (active.current === id) {
               active.current = saved.id;
-              if (mounted.current) onDocumentChange?.(saved.id, (latest || saved).conversation || []);
+              if (mounted.current) onDocumentChange?.({...saved, conversation:(latest || saved).conversation});
               if (mounted.current) { setTitle(saved.title); setMessage("Another tab edited this document. Your changes were saved in a separate copy."); }
               try { localStorage.setItem(activeKey, saved.id); } catch { /* Optional last-open pointer. */ }
             }
@@ -157,10 +175,15 @@ export const StudyDocumentEditor = forwardRef<StudyDocumentEditorHandle, {
         if (cancelled) return;
         let last = "";
         try { last = localStorage.getItem(activeKey) || ""; } catch { /* Optional last-open pointer. */ }
-        const first = documents.find(item => item.id === last) || documents.sort((a,b)=>b.updated-a.updated)[0] || newDocument();
         notes.current = new Map(documents.map(item => [item.id,item]));
-        notes.current.set(first.id,first);
-        listDocuments(); selectDocument(first); setReady(true);
+        if (initialTopic.current) {
+          selectTopic(initialTopic.current);
+        } else {
+          const first = documents.find(item => item.id === last) || documents.sort((a,b)=>b.updated-a.updated)[0] || newDocument();
+          notes.current.set(first.id,first);
+          selectDocument(first);
+        }
+        listDocuments(); setReady(true);
         beforeReady.current.splice(0).forEach(run => run());
       }
       function warnIfUnsaved(event: BeforeUnloadEvent) {
@@ -235,6 +258,10 @@ export const StudyDocumentEditor = forwardRef<StudyDocumentEditorHandle, {
     }
 
     useImperativeHandle(ref, () => ({
+      openTopic(topic) {
+        initialTopic.current = topic;
+        if (topic && active.current) selectTopic(topic);
+      },
       appendLesson: addLesson,
       insertLink: addLink,
       saveConversation(id, turns) {
@@ -325,10 +352,10 @@ export const StudyDocumentEditor = forwardRef<StudyDocumentEditorHandle, {
         <details ref={menu} className="sd-files">
           <summary aria-label="Open document menu"><span aria-hidden="true">▤</span> Documents <span aria-hidden="true">⌄</span></summary>
           <div className="sd-filemenu">
-            <button type="button" disabled={!ready} onClick={() => { const doc=newDocument(); notes.current.set(doc.id,doc); listDocuments(); selectDocument(doc); persist({}); }}>New document</button>
+            <button type="button" disabled={!ready} onClick={() => { const doc=newDocument(); notes.current.set(doc.id,doc); listDocuments(); chooseDocument(doc); persist({}); }}>New document</button>
             <button type="button" disabled={!ready} onClick={download}>Download HTML copy</button>
             <div className="sd-filelist" aria-label="Saved documents">{choices.map(doc =>
-              <button key={doc.id} type="button" aria-current={doc.id===active.current ? "true":undefined} onClick={()=>selectDocument(doc)}>{doc.title || defaultTitle}</button>)}</div>
+              <button key={doc.id} type="button" aria-current={doc.id===active.current ? "true":undefined} onClick={()=>chooseDocument(doc)}>{doc.title || defaultTitle}</button>)}</div>
           </div>
         </details>
         <span className="sd-save" role="status">{saveStatus}</span>
